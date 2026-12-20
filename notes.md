@@ -280,6 +280,6 @@ Run 5 per-class (`urgency`, support = 1,770): `Critical` F1 **0.74** | `High` **
 
 - Installed `Git` (`2.56.1.2`) and `GitHub CLI` (`2.108.0`) via `winget` on 2026-12-20.
 - Initialized local Git repository on branch `main` with clean `.gitignore` (no caches or secrets).
-- Committed project source, dataset, outputs, unit tests, README, and `notes.md`.
-- Pending user login (`gh auth login`) to create the **private** GitHub repository and push. **Reminder:** switch the repository to **public** before the Canvas submission deadline (**20 Dec 2026**).
+- Authenticated GitHub CLI as **`Eman18-tech`**, created **private** repository **https://github.com/Eman18-tech/emergency-command-center**, and pushed `main` (`origin/main`).
+- **Reminder:** switch the repository to **public** before the Canvas submission deadline (**20 Dec 2026** — today!) via GitHub Settings → Change visibility, or `gh repo edit Eman18-tech/emergency-command-center --visibility public --accept-visibility-change-consequences`.
 - Also still needed externally for the report (PDF Section 5): cover page, architecture diagram (`Input → Preprocessing → Model → Priority Queue → GUI`), ≥3 annotated app screenshots, and the public GitHub URL.
