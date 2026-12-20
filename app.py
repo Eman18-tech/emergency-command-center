@@ -17,6 +17,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 import pandas as pd
 import streamlit as st
 
@@ -45,6 +47,19 @@ URGENCY_VAR = {
     "High": "var(--high)",
     "Medium": "var(--medium)",
     "Low": "var(--low)",
+}
+
+# Hex tokens matching CSS variables in inject_css() and .streamlit/config.toml
+CONSOLE_BG = "#121114"
+PANEL_BG = "#1B191E"
+RULE_COLOR = "#332C32"
+PHOSPHOR_COLOR = "#F2EEEB"
+DIM_COLOR = "#A1989B"
+URGENCY_HEX = {
+    "Critical": "#E63946",
+    "High": "#F48C06",
+    "Medium": "#F2C94C",
+    "Low": "#2FBF71",
 }
 
 SAMPLE_REPORTS = "\n".join([
@@ -941,6 +956,90 @@ def render_mix(incidents):
     )
 
 
+def build_confidence_chart(incidents):
+    """Build a dark-theme horizontal bar chart of urgency confidence by rank."""
+    if not incidents:
+        return None
+
+    count = len(incidents)
+    labels = [
+        f"{rank}. {format_type(inc['type'])}"
+        for rank, inc in enumerate(incidents, start=1)
+    ]
+    values = [max(0.0, min(100.0, inc["urgency_confidence"] * 100.0)) for inc in incidents]
+    colors = [URGENCY_HEX[inc["urgency"]] for inc in incidents]
+    positions = list(range(count))
+
+    fig_height = max(2.2, 0.36 * count + 1.35) if count > 1 else 2.2
+    bar_height = 0.42 if count == 1 else 0.62
+    y_fontsize = 8.5 if count > 20 else 9.5
+
+    fig, ax = plt.subplots(figsize=(9.5, fig_height))
+    fig.patch.set_facecolor(CONSOLE_BG)
+    ax.set_facecolor(PANEL_BG)
+
+    bars = ax.barh(positions, values, height=bar_height, color=colors, edgecolor="none", zorder=3)
+    ax.set_yticks(positions)
+    ax.set_yticklabels(labels, color=PHOSPHOR_COLOR, fontsize=y_fontsize)
+    ax.invert_yaxis()  # Rank 1 at the top
+    if count > 1:
+        ax.set_ylim(count - 0.35, -0.65)
+
+    ax.set_xlim(0, 110)
+    ax.set_xticks([0, 25, 50, 75, 100])
+    ax.set_xticklabels(["0%", "25%", "50%", "75%", "100%"], color=DIM_COLOR, fontsize=9)
+    ax.set_xlabel("Urgency confidence (%)", color=DIM_COLOR, fontsize=9.5, labelpad=6)
+    ax.set_ylabel("Ranked report", color=DIM_COLOR, fontsize=9.5, labelpad=8)
+    ax.set_title(
+        "Urgency confidence by ranked report",
+        loc="left",
+        color=PHOSPHOR_COLOR,
+        fontsize=11.5,
+        fontweight="bold",
+        pad=14,
+    )
+
+    ax.xaxis.grid(True, color=RULE_COLOR, linewidth=0.7, alpha=0.65, zorder=0)
+    ax.set_axisbelow(True)
+    for spine in ("top", "right"):
+        ax.spines[spine].set_visible(False)
+    for spine in ("left", "bottom"):
+        ax.spines[spine].set_color(RULE_COLOR)
+        ax.spines[spine].set_linewidth(0.8)
+    ax.tick_params(axis="both", length=0, pad=6)
+
+    label_fontsize = 8 if count > 20 else 8.8
+    for bar, val in zip(bars, values):
+        ax.text(
+            val + 1.5,
+            bar.get_y() + bar.get_height() / 2,
+            f"{round(val)}%",
+            va="center",
+            ha="left",
+            color=PHOSPHOR_COLOR,
+            fontsize=label_fontsize,
+            fontweight="bold",
+        )
+
+    present_levels = [lvl for lvl in reversed(URGENCY_LEVELS) if any(i["urgency"] == lvl for i in incidents)]
+    handles = [Patch(facecolor=URGENCY_HEX[lvl], edgecolor="none", label=lvl) for lvl in present_levels]
+    ax.legend(
+        handles=handles,
+        loc="upper right",
+        bbox_to_anchor=(1.0, 1.0 + min(0.28, 0.48 / fig_height)),
+        ncol=len(handles),
+        frameon=False,
+        fontsize=8.5,
+        labelcolor=DIM_COLOR,
+        handlelength=1.1,
+        handletextpad=0.45,
+        columnspacing=1.1,
+    )
+
+    fig.tight_layout()
+    return fig
+
+
 def highlight_keywords(text, keywords, urgency):
     """Return HTML-escaped report text with matched keywords underlined inline."""
     clean_kws = sorted({k.strip() for k in keywords if k and k.strip()}, key=len, reverse=True)
@@ -1166,6 +1265,12 @@ else:
         f'<div><div class="section-heading">Mix</div>{render_mix(incidents)}</div>'
         '</div>'
     )
+
+    st.html('<div class="section-heading">Urgency confidence</div>')
+    chart_fig = build_confidence_chart(incidents)
+    if chart_fig is not None:
+        st.pyplot(chart_fig, use_container_width=True)
+        plt.close(chart_fig)
 
     st.html('<div class="section-heading">Why this order</div>')
     for rank, inc in enumerate(incidents, start=1):
