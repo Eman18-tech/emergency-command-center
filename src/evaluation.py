@@ -32,34 +32,30 @@ def _summarize(results, seeds):
 
 
 class Evaluator:
-    """Runs repeated train/test experiments and draws charts."""
-
     def __init__(self, seeds=(1, 2, 3, 4, 5), test_size=0.2):
         self.seeds = seeds
         self.test_size = test_size
 
     def run(self, texts, labels, name):
-        """Train and test once per seed. Returns (summary, runs, y_true, y_pred)."""
         texts, labels = list(texts), list(labels)
         results = {"Accuracy": [], "Precision (macro)": [],
                    "Recall (macro)": [], "F1 (macro)": [], "F1 (weighted)": []}
 
         for seed in self.seeds:
-            # stratify keeps the class proportions equal in the train and test parts
             x_train, x_test, y_train, y_test = train_test_split(
                 texts, labels, test_size=self.test_size,
                 random_state=seed, stratify=labels)
 
-            model = TextClassifier(name)         # a fresh model for every run
-            model.train(x_train, y_train)        # learn from the training part
-            predicted = model.predict_many(x_test)   # guess the hidden test part
+            model = TextClassifier(name)
+            model.train(x_train, y_train)
+            predicted = model.predict_many(x_test)
             _score_predictions(results, y_test, predicted)
 
         summary, runs = _summarize(results, self.seeds)
         return summary, runs, y_test, list(predicted)
 
     def run_joint(self, texts, type_labels, urgency_labels):
-        """Evaluate type model AND two-stage urgency (predicted type + rubric) on identical splits."""
+        # Evaluates type and two-stage urgency on the same splits
         texts = list(texts)
         type_labels = list(type_labels)
         urgency_labels = list(urgency_labels)
@@ -84,11 +80,7 @@ class Evaluator:
         urg_summary, urg_runs = _summarize(urg_res, self.seeds)
         return (type_summary, type_runs, yt_te, pred_type), (urg_summary, urg_runs, yu_te, pred_urg)
 
-    # ------------------------------------------------------------------
-    # Charts
-    # ------------------------------------------------------------------
     def plot_confusion_matrix(self, y_true, y_pred, title, path, order=None):
-        """Draw and save the confusion matrix (rows = true, columns = predicted)."""
         classes = order if order is not None else sorted(set(y_true))
         size = max(5, len(classes) * 0.9)
         fig, ax = plt.subplots(figsize=(size, size * 0.85))
@@ -101,7 +93,6 @@ class Evaluator:
         return fig
 
     def plot_distribution(self, labels, title, path, order=None):
-        """Bar chart showing how many examples each class has."""
         counts = pd.Series(labels).value_counts()
         if order is not None:
             counts = counts.reindex(order, fill_value=0)

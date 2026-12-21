@@ -20,7 +20,7 @@ class TextClassifier:
 
     def __init__(self, name="classifier"):
         self.name = name
-        self.preprocessor = Preprocessor()       # cleans the text
+        self.preprocessor = Preprocessor()
         self.word_vectorizer = TfidfVectorizer(
             ngram_range=(1, 2), sublinear_tf=True, min_df=2)
         self.char_vectorizer = TfidfVectorizer(
@@ -46,7 +46,6 @@ class TextClassifier:
         return (self.LR_WEIGHT * lr_probs + self.NB_WEIGHT * nb_probs) / total
 
     def train(self, texts, labels):
-        """Learn from many reports and their correct labels."""
         labels = list(labels)
         features = self._transform(texts, fit=True)
         weights = _sqrt_class_weights(labels)
@@ -57,16 +56,14 @@ class TextClassifier:
         self.nb_model.fit(features, labels)
 
     def predict_many(self, texts):
-        """Predict labels for a list of reports (used when testing the model)."""
         features = self._transform(texts, fit=False)
         probs = self._predict_proba(features)
         return self.model.classes_[probs.argmax(axis=1)]
 
     def predict(self, text):
-        """Predict ONE report. Returns a dictionary with the label and confidence."""
         features = self._transform([text], fit=False)
-        probabilities = self._predict_proba(features)[0]        # one number per class
-        best = int(probabilities.argmax())                      # position of the largest
+        probabilities = self._predict_proba(features)[0]
+        best = int(probabilities.argmax())
         return {
             "label": str(self.model.classes_[best]),
             "confidence": float(probabilities[best]),
@@ -77,12 +74,12 @@ class TextClassifier:
         }
 
     def explain(self, text, label, top_n=3):
-        """Return up to top_n word features of the report supporting the label."""
+        # Score only readable word features from Logistic Regression
         cleaned = self.preprocessor.clean(text)
         word_features = self.word_vectorizer.transform([cleaned])
-        word_positions = word_features.nonzero()[1]       # columns of the words present
+        word_positions = word_features.nonzero()[1]
         if len(word_positions) == 0:
-            return []                                     # the model knows none of the words
+            return []
 
         n_words = word_features.shape[1]
         class_index = list(self.model.classes_).index(label)
@@ -95,7 +92,7 @@ class TextClassifier:
         scored = []
         for position in word_positions:
             score = word_features[0, position] * weights[position]
-            if score > 0:                                 # only words that support the label
+            if score > 0:
                 scored.append((score, names[position]))
-        scored.sort(reverse=True)                         # strongest evidence first
+        scored.sort(reverse=True)
         return [word for _, word in scored[:top_n]]

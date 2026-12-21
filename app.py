@@ -1,16 +1,3 @@
-"""
-app.py  -  AI Emergency Command Center (web interface)
-------------------------------------------------------
-Start it from a terminal inside the project folder:
-
-    python -m streamlit run app.py
-
-The user types emergency reports (one per line). The system
-    1. predicts the type and derives urgency via the rubric (two-stage),
-    2. ranks the reports with a priority queue (who needs help first),
-    3. presents a dispatch board with a top ticket, queue, mix bar, and reasoning.
-"""
-
 import html
 import re
 import sys
@@ -22,7 +9,6 @@ from matplotlib.patches import Patch
 import pandas as pd
 import streamlit as st
 
-# Make sure Python can find the "src" folder.
 BASE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE_DIR))
 
@@ -49,7 +35,6 @@ URGENCY_VAR = {
     "Low": "var(--low)",
 }
 
-# Hex tokens matching CSS variables in inject_css() and .streamlit/config.toml
 CONSOLE_BG = "#121114"
 PANEL_BG = "#1B191E"
 RULE_COLOR = "#332C32"
@@ -79,12 +64,10 @@ PLACEHOLDER_TEXT = "\n".join([
 
 
 def format_type(label):
-    """Map raw model type label to plain sentence-case text."""
     return TYPE_LABELS.get(label, str(label).replace("_", " ").capitalize())
 
 
 def _urgency_svg(urgency):
-    """Small inline SVG shape paired with text label (never color alone)."""
     color = URGENCY_VAR[urgency]
     if urgency == "Critical":
         shape = f'<polygon points="6,1 11,10 1,10" fill="{color}"/>'
@@ -101,7 +84,6 @@ def _urgency_svg(urgency):
 
 
 def _format_age(ranked_dt):
-    """Human-readable relative age since last analysis."""
     minutes = max(0, int((datetime.now() - ranked_dt).total_seconds() // 60))
     if minutes == 0:
         return "just now"
@@ -111,7 +93,6 @@ def _format_age(ranked_dt):
 
 
 def inject_css():
-    """Inject dispatch-board design tokens, typography, and component styles."""
     st.html("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Public+Sans:wght@400;500;600&display=swap');
@@ -131,7 +112,7 @@ def inject_css():
   --font-body: 'Public Sans', system-ui, sans-serif;
 }
 
-/* Base app surface & hide Streamlit chrome completely */
+/* Hide default Streamlit chrome */
 html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"] {
   background-color: var(--console);
   color: var(--phosphor);
@@ -311,7 +292,7 @@ footer {
   margin: 1.5rem 0 0.65rem 0;
 }
 
-/* Notice banner (non-red so red stays reserved for Critical) */
+/* Notice banner */
 .notice-bar {
   background-color: var(--panel);
   border: 1px solid var(--rule);
@@ -741,14 +722,14 @@ footer {
   text-align: right;
 }
 
-/* Status widget matching console (keep st.status container visible) */
+/* Status container */
 [data-testid="stStatusContainer"] {
   background-color: var(--panel);
   border: 1px solid var(--rule);
   border-radius: 2px;
 }
 
-/* Motion: strictly Critical pulse + one-shot ticket re-rank flash */
+/* Critical pulse and re-rank flash */
 @keyframes critical-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.55; }
@@ -771,7 +752,7 @@ footer {
   }
 }
 
-/* Responsive stacking below 900px */
+/* Mobile layout */
 @media (max-width: 900px) {
   .board-header {
     flex-direction: column;
@@ -834,7 +815,6 @@ def render_header(queue_count, ranked_dt, has_critical):
 
 
 def render_empty_state():
-    """Invitation shown before any reports are ranked."""
     return (
         '<div class="empty-panel">'
         '<p>Paste reports above, one per line, then choose Rank reports. '
@@ -846,7 +826,6 @@ def render_empty_state():
 
 
 def render_ticket(incident, flash=False):
-    """Build the #1 'Handle first' triage ticket HTML."""
     urgency = incident["urgency"]
     urg_color = URGENCY_VAR[urgency]
     urg_pct = round(incident["urgency_confidence"] * 100)
@@ -892,7 +871,6 @@ def render_ticket(incident, flash=False):
 
 
 def render_row(rank, incident):
-    """Build a single compact queue row HTML."""
     urgency = incident["urgency"]
     urg_color = URGENCY_VAR[urgency]
     urg_pct = round(incident["urgency_confidence"] * 100)
@@ -912,7 +890,6 @@ def render_row(rank, incident):
 
 
 def render_queue(incidents):
-    """Render ranks 2..N as sharp dispatch rows."""
     if len(incidents) <= 1:
         return '<div class="queue-empty">No other reports in the queue.</div>'
     rows = "".join(render_row(rank, inc) for rank, inc in enumerate(incidents[1:], start=2))
@@ -920,7 +897,6 @@ def render_queue(incidents):
 
 
 def render_mix(incidents):
-    """Render one stacked horizontal urgency bar plus descending plain type counts."""
     total = len(incidents)
     urg_counts = pd.Series([i["urgency"] for i in incidents]).value_counts()
     levels = list(reversed(URGENCY_LEVELS))  # Critical, High, Medium, Low
@@ -957,7 +933,6 @@ def render_mix(incidents):
 
 
 def build_confidence_chart(incidents):
-    """Build a dark-theme horizontal bar chart of urgency confidence by rank."""
     if not incidents:
         return None
 
@@ -981,7 +956,7 @@ def build_confidence_chart(incidents):
     bars = ax.barh(positions, values, height=bar_height, color=colors, edgecolor="none", zorder=3)
     ax.set_yticks(positions)
     ax.set_yticklabels(labels, color=PHOSPHOR_COLOR, fontsize=y_fontsize)
-    ax.invert_yaxis()  # Rank 1 at the top
+    ax.invert_yaxis()
     if count > 1:
         ax.set_ylim(count - 0.35, -0.65)
 
@@ -1082,7 +1057,6 @@ def _reason_sentence(incident):
 
 
 def render_reason_body(incident):
-    """Build the HTML body shown inside each 'Why this order' expander."""
     matched = list(dict.fromkeys(incident["type_words"] + incident["urgency_words"]))
     highlighted = highlight_keywords(incident["text"], matched, incident["urgency"])
     matched_text = ", ".join(matched) if matched else "none"
@@ -1122,9 +1096,6 @@ def render_reason_body(incident):
     )
 
 
-# ---------------------------------------------------------------------------
-# Model loading & analysis (unchanged logic and signatures)
-# ---------------------------------------------------------------------------
 @st.cache_resource
 def load_model():
     df = load_dataset()
@@ -1163,7 +1134,7 @@ def analyze(reports, type_model):
             "urgency_reason": urgency_reason,
             "known_words": type_result["known_words"],
         })
-    return rank_incidents(incidents)          # most urgent first
+    return rank_incidents(incidents)
 
 
 def _load_samples():
@@ -1178,9 +1149,6 @@ def _header_fragment():
     st.html(render_header(len(incidents), ranked_dt, has_critical))
 
 
-# ---------------------------------------------------------------------------
-# Page
-# ---------------------------------------------------------------------------
 st.set_page_config(
     page_title="AI Emergency Command Center",
     layout="wide",

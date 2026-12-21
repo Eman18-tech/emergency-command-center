@@ -7,9 +7,7 @@ DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 URGENCY_LEVELS = ["Low", "Medium", "High", "Critical"]
 
-# The 36 original categories are grouped into 6 report types.
-# If a message belongs to several groups, the FIRST group in this list is used
-# (dangerous and rare types come first so that they are not lost).
+# Order matters: first matching group wins for multi-label rows
 TYPE_GROUPS = [
     ("fire",                  ["fire"]),
     ("search_and_rescue",     ["search_and_rescue", "missing_people", "death"]),
@@ -34,7 +32,6 @@ HIGH_WORDS = {"urgent", "urgently", "asap", "immediately", "emergency"}
 
 
 def matched_urgency_words(text):
-    """Return rubric escalation words found in text (critical words first)."""
     words = set(re.findall(r"[a-z]+", str(text).lower()))
     critical = sorted(words & CRITICAL_WORDS)
     high = sorted(words & HIGH_WORDS)
@@ -42,9 +39,8 @@ def matched_urgency_words(text):
 
 
 def assign_urgency(text, report_type):
-    """Return the urgency of one report using the rubric above."""
     critical, high = matched_urgency_words(text)
-    if critical:                                   
+    if critical:
         return "Critical"
     urgency = BASE_URGENCY[report_type]
     if high and urgency in ("Low", "Medium"):
@@ -53,7 +49,6 @@ def assign_urgency(text, report_type):
 
 
 def load_dataset(min_per_type=10, include_all_genres=True):
-    """Return a DataFrame with the columns: text, type, urgency."""
     messages_file = DATA_DIR / "disaster_messages.csv"
     categories_file = DATA_DIR / "disaster_categories.csv"
     if not messages_file.exists() or not categories_file.exists():
@@ -62,7 +57,7 @@ def load_dataset(min_per_type=10, include_all_genres=True):
 
     messages = pd.read_csv(messages_file)
     categories = pd.read_csv(categories_file)
-    df = messages.merge(categories, on="id")          # join both files using the id
+    df = messages.merge(categories, on="id")
     df = df.drop_duplicates(subset="id")
     print("Messages in the original dataset:", len(df))
 
@@ -83,15 +78,15 @@ def load_dataset(min_per_type=10, include_all_genres=True):
         return None
 
     df["type"] = df.apply(pick_type, axis=1)
-    df = df.dropna(subset=["type"])                    # keep messages that have a type
+    df = df.dropna(subset=["type"])
 
     df = df.rename(columns={"message": "text"})
     df = df[["text", "type"]].copy()
     df["text"] = df["text"].astype(str).str.strip()
     df = df[df["text"].str.len() > 3]
-    df = df.drop_duplicates(subset="text")             # remove repeated messages
+    df = df.drop_duplicates(subset="text")
 
-    counts = df["type"].value_counts()                 # drop very rare types
+    counts = df["type"].value_counts()
     df = df[df["type"].isin(counts[counts >= min_per_type].index)]
 
     df["urgency"] = [assign_urgency(t, y) for t, y in zip(df["text"], df["type"])]

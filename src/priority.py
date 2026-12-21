@@ -1,29 +1,24 @@
 import heapq
 import itertools
 
-# Convert urgency words to numbers so they can be compared.
 URGENCY_RANK = {"Critical": 4, "High": 3, "Medium": 2, "Low": 1}
 
 
 class PriorityQueue:
-    """Python's heapq always returns the SMALLEST item first.
-    We store NEGATIVE numbers so that the most urgent item looks the smallest."""
-
+    # Negate urgency and confidence because heapq is a min-heap
     def __init__(self):
-        self._heap = []                        # the heap itself
-        self._counter = itertools.count()      # 0, 1, 2, ... (arrival order)
+        self._heap = []
+        self._counter = itertools.count()
 
     def add(self, incident):
-        """Add one incident (a dictionary with 'urgency' and 'urgency_confidence')."""
         score = (
             -URGENCY_RANK[incident["urgency"]],
             -incident["urgency_confidence"],
-            next(self._counter),               # tie-breaker, also stops dict comparison
+            next(self._counter),
         )
         heapq.heappush(self._heap, (score, incident))
 
     def pop(self):
-        """Remove and return the most urgent incident."""
         return heapq.heappop(self._heap)[1]
 
     def __len__(self):
@@ -31,7 +26,6 @@ class PriorityQueue:
 
 
 def rank_incidents(incidents):
-    """Put all incidents in a queue and return them ordered from most to least urgent."""
     queue = PriorityQueue()
     for incident in incidents:
         queue.add(incident)
